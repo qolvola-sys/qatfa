@@ -487,14 +487,6 @@ export default function App() {
             type="button"
             className={`nav-item ${route === item.route ? 'active' : ''}`}
             onClick={() => navigate(item.route)}
-            style={{
-              background: 'none',
-              padding: '6px 12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              minWidth: 64,
-            }}
             aria-current={route === item.route ? 'page' : undefined}
           >
             <Icon name={item.icon} size={19} />

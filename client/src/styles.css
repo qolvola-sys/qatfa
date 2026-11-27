@@ -2172,7 +2172,7 @@ svg {
     justify-content: space-around;
   }
 
-  .bottom-nav a {
+  .bottom-nav .nav-item {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2184,17 +2184,23 @@ svg {
     color: var(--dim);
     min-width: 64px;
     position: relative;
+    background: none;
   }
 
-  .bottom-nav a.active {
+  .bottom-nav .nav-item.active {
     color: var(--accent-2);
     background: var(--accent-soft);
+  }
+
+  .bottom-nav .nav-item.active::before {
+    display: none;
   }
 
   .bottom-nav .badge {
     position: absolute;
     top: 2px;
     inset-inline-end: 8px;
+    margin: 0;
     min-width: 16px;
     height: 16px;
     font-size: 9px;

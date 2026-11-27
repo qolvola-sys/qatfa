@@ -650,10 +650,13 @@ export async function downloadMedia(job) {
     ];
 
     if (job.kind === 'audio') {
+      // m4a (DASH) sections are frame-accurate; webm/opus sections are aligned
+      // to ~10s chunks and would start early, so prefer m4a and force a
+      // re-encode at the cut points when a section is requested.
       if (job.audioFormat === 'm4a') {
         args.push('-f', 'ba[ext=m4a]/ba/b', '--remux-video', 'm4a');
       } else {
-        args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0', '-f', 'ba/b');
+        args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0', '-f', 'ba[ext=m4a]/ba/b');
       }
     } else {
       args.push('-f', videoSelector(height), '--merge-output-format', 'mp4');
@@ -661,7 +664,7 @@ export async function downloadMedia(job) {
 
     if (Number.isFinite(job.start) && Number.isFinite(job.end) && job.end > job.start) {
       args.push('--download-sections', `*${stamp(job.start)}-${stamp(job.end)}`);
-      if (settings.trimMode === 'exact') args.push('--force-keyframes-at-cuts');
+      if (settings.trimMode === 'exact' || job.kind === 'audio') args.push('--force-keyframes-at-cuts');
     }
     args.push(job.url);
     return args;
