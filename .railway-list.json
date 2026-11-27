@@ -1,0 +1,68 @@
+[
+  {
+    "workspace": {
+      "id": "5553bdeb-1901-41e3-a990-8e9f66c35df2",
+      "name": "alimarea001-cpu's Projects"
+    },
+    "is_favorite": false,
+    "id": "f0712330-23c3-43b2-9f6f-58e483fcc42b",
+    "name": "قصاص",
+    "createdAt": "2026-11-27T10:34:04.987Z",
+    "updatedAt": "2026-11-27T10:34:04.987Z",
+    "deletedAt": null,
+    "environments": {
+      "edges": [
+        {
+          "node": {
+            "id": "18bd57c8-4297-481b-83e1-ef48dcaf4957",
+            "name": "production",
+            "canAccess": true
+          }
+        }
+      ]
+    },
+    "services": {
+      "edges": [
+        {
+          "node": {
+            "id": "696d3847-8603-4a94-a7d3-b73bd124e41c",
+            "name": "قصاص"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "workspace": {
+      "id": "5553bdeb-1901-41e3-a990-8e9f66c35df2",
+      "name": "alimarea001-cpu's Projects"
+    },
+    "is_favorite": false,
+    "id": "5bcf67f4-51ed-4504-b5a6-410cf3be2e46",
+    "name": "nazzel",
+    "createdAt": "2026-11-24T08:07:29.567Z",
+    "updatedAt": "2026-11-24T08:07:29.567Z",
+    "deletedAt": null,
+    "environments": {
+      "edges": [
+        {
+          "node": {
+            "id": "5540a3ed-ce21-434e-b755-9b3081ddc71e",
+            "name": "production",
+            "canAccess": true
+          }
+        }
+      ]
+    },
+    "services": {
+      "edges": [
+        {
+          "node": {
+            "id": "15f96e61-3e06-46da-90ee-b4c54acf5310",
+            "name": "nazzel"
+          }
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,14 @@
+node_modules
+dist
+.data
+.tmptest
+.git
+.github
+*.log
+*.md
+!README.md
+font.css
+scripts
+Dockerfile
+.dockerignore
+.gitignore

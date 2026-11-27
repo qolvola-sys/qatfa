@@ -1,0 +1,24 @@
+{
+  "name": "قطفة — اقتطف أي مقطع من يوتيوب",
+  "short_name": "قطفة",
+  "description": "حمّل أي مقطع من يوتيوب بجودة عالية، أو اقتطع اللحظة التي تريدها بدقة. سريع، مجاني، وبدون تسجيل.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#08090c",
+  "theme_color": "#08090c",
+  "categories": ["utilities", "multimedia", "productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "تحميل رابط", "url": "/?focus=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "مكتبتي", "url": "/library" }
+  ]
+}

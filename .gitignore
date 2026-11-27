@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.data/
+.tmptest/
+*.log
+font.css
+.DS_Store
+.env
+.env.*

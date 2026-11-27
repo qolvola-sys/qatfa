@@ -1,0 +1,350 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import compression from 'compression';
+import { LIMITS, PUBLIC_DIR, VERSION } from './paths.js';
+import { ownerMiddleware } from './owners.js';
+import { publicSettings, saveSettings } from './settings.js';
+import { getSong, publicSong, removeSong, resolveOwnedFile, snapshot, updateSong } from './library.js';
+import { serveThumbnail, resolveArtFile } from './art.js';
+import { probeUrl, searchVideos, suggest, ToolError } from './ytdlp.js';
+import {
+  cancelJob,
+  getJob,
+  jobStats,
+  listJobs,
+  removeJob,
+  retryJob,
+  startJobs,
+  subscribe,
+} from './jobs.js';
+import { streamFile } from './media.js';
+
+/* ------------------------------------------------------------------ *
+ * Tiny in-memory rate limiter
+ * ------------------------------------------------------------------ */
+
+function limiter({ max, windowMs, name }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const key = `${name}:${req.ip || 'unknown'}`;
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || now - entry.start > windowMs) {
+      hits.set(key, { start: now, count: 1 });
+      next();
+      return;
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      const retry = Math.ceil((entry.start + windowMs - now) / 1000);
+      res.setHeader('Retry-After', String(retry));
+      res.status(429).json({ error: 'طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.', errorCode: 'rate_limit' });
+      return;
+    }
+    next();
+  };
+}
+
+function asyncRoute(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use(compression({ threshold: 1024 }));
+  app.use(express.json({ limit: '128kb' }));
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https://i.ytimg.com https://img.youtube.com",
+        "media-src 'self' blob:",
+        "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+        "connect-src 'self'",
+        "font-src 'self'",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ].join('; '),
+    );
+    if (req.path.startsWith('/assets/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, app: 'qatfa', version: VERSION, ...jobStats() });
+  });
+
+  app.use('/api', ownerMiddleware);
+
+  app.get('/api/config', (req, res) => {
+    res.json({
+      app: 'qatfa',
+      version: VERSION,
+      limits: {
+        maxConcurrent: LIMITS.maxConcurrent,
+        maxConcurrentPerOwner: LIMITS.maxConcurrentPerOwner,
+        maxClipSeconds: LIMITS.maxClipSeconds,
+        maxSourceSeconds: LIMITS.maxSourceSeconds,
+        maxFileMb: LIMITS.maxFileMb,
+        retentionMs: LIMITS.retentionMs,
+        ownerBytes: LIMITS.ownerBytes,
+        dailyJobs: LIMITS.dailyJobsPerOwner,
+      },
+      settings: publicSettings(req.ownerId),
+    });
+  });
+
+  app.get('/api/settings', (req, res) => {
+    res.json({ values: publicSettings(req.ownerId) });
+  });
+
+  app.put('/api/settings', (req, res) => {
+    res.json({ values: saveSettings(req.ownerId, req.body ?? {}) });
+  });
+
+  app.get('/api/library', (req, res) => {
+    res.json({ ...snapshot(req.ownerId), settings: publicSettings(req.ownerId) });
+  });
+
+  app.patch('/api/library/:id', (req, res) => {
+    const song = updateSong(req.ownerId, req.params.id, req.body ?? {});
+    if (!song) {
+      res.status(404).json({ error: 'العنصر غير موجود.' });
+      return;
+    }
+    res.json({ song });
+  });
+
+  app.delete('/api/library/:id', (req, res) => {
+    const song = removeSong(req.ownerId, req.params.id);
+    if (!song) {
+      res.status(404).json({ error: 'العنصر غير موجود.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  function ownedFile(req, res) {
+    const song = getSong(req.ownerId, req.params.id);
+    if (!song) {
+      res.status(404).json({ error: 'العنصر غير موجود.' });
+      return null;
+    }
+    if (Date.now() >= song.expiresAt) {
+      res.status(410).json({ error: 'انتهت صلاحية الملف. أعد تنزيله من جديد.', errorCode: 'expired' });
+      return null;
+    }
+    const file = resolveOwnedFile(req.ownerId, song);
+    if (!file) {
+      res.status(404).json({ error: 'الملف غير متوفر على الخادم.' });
+      return null;
+    }
+    return { song, file };
+  }
+
+  app.get('/api/library/:id/file', (req, res) => {
+    const owned = ownedFile(req, res);
+    if (!owned) return;
+    streamFile(req, res, owned.file, { cacheControl: 'private, max-age=600' });
+  });
+
+  app.get('/api/library/:id/download', (req, res) => {
+    const owned = ownedFile(req, res);
+    if (!owned) return;
+    streamFile(req, res, owned.file, {
+      download: true,
+      title: owned.song.title,
+      cacheControl: 'no-store',
+    });
+  });
+
+  app.get('/api/art/:name', (req, res) => {
+    const file = resolveArtFile(req.ownerId, req.params.name);
+    if (!file) {
+      res.status(404).end();
+      return;
+    }
+    streamFile(req, res, file, { cacheControl: 'private, max-age=86400' });
+  });
+
+  app.get(
+    '/api/thumb',
+    limiter({ name: 'thumb', max: 240, windowMs: 60_000 }),
+    asyncRoute(async (req, res) => {
+      const url = typeof req.query.u === 'string' ? req.query.u : '';
+      if (!url) {
+        res.status(400).json({ error: 'رابط الصورة مطلوب.' });
+        return;
+      }
+      await serveThumbnail(req, res, url);
+    }),
+  );
+
+  app.post(
+    '/api/resolve',
+    limiter({ name: 'resolve', max: 40, windowMs: 60_000 }),
+    asyncRoute(async (req, res) => {
+      const info = await probeUrl(String(req.body?.url ?? ''));
+      res.json({ video: info });
+    }),
+  );
+
+  app.get(
+    '/api/suggest',
+    limiter({ name: 'suggest', max: 120, windowMs: 60_000 }),
+    asyncRoute(async (req, res) => {
+      res.json({ items: await suggest(String(req.query.q ?? '')) });
+    }),
+  );
+
+  app.post(
+    '/api/search',
+    limiter({ name: 'search', max: 25, windowMs: 60_000 }),
+    asyncRoute(async (req, res) => {
+      const query = String(req.body?.q ?? '').trim();
+      if (!query) {
+        res.status(400).json({ error: 'اكتب كلمة للبحث.' });
+        return;
+      }
+      if (query.length > 200) {
+        res.status(400).json({ error: 'كلمة البحث طويلة جداً.' });
+        return;
+      }
+      const items = await searchVideos(query, Number(req.body?.limit) || LIMITS.searchResults);
+      res.json({ query, items });
+    }),
+  );
+
+  app.post(
+    '/api/jobs',
+    limiter({ name: 'jobs', max: 20, windowMs: 60_000 }),
+    (req, res) => {
+      const created = startJobs(req.body ?? {}, req.ownerId, req.ip);
+      res.status(201).json({ jobs: created });
+    },
+  );
+
+  app.get('/api/jobs', (req, res) => {
+    res.json({ jobs: listJobs(req.ownerId) });
+  });
+
+  app.get('/api/events', (req, res) => {
+    subscribe(req, res, req.ownerId, null);
+  });
+
+  app.get('/api/jobs/:id/events', (req, res) => {
+    subscribe(req, res, req.ownerId, req.params.id);
+  });
+
+  app.get('/api/jobs/:id', (req, res) => {
+    const job = getJob(req.ownerId, req.params.id);
+    if (!job) {
+      res.status(404).json({ error: 'العملية غير موجودة.' });
+      return;
+    }
+    res.json({ job });
+  });
+
+  app.post('/api/jobs/:id/cancel', (req, res) => {
+    const job = cancelJob(req.ownerId, req.params.id);
+    if (!job) {
+      res.status(404).json({ error: 'العملية غير موجودة.' });
+      return;
+    }
+    res.json({ job });
+  });
+
+  app.post(
+    '/api/jobs/:id/retry',
+    limiter({ name: 'retry', max: 30, windowMs: 60_000 }),
+    (req, res) => {
+      const job = retryJob(req.ownerId, req.params.id, req.ip);
+      if (!job) {
+        res.status(404).json({ error: 'العملية غير موجودة.' });
+        return;
+      }
+      res.status(201).json({ job });
+    },
+  );
+
+  app.delete('/api/jobs/:id', (req, res) => {
+    const removed = removeJob(req.ownerId, req.params.id);
+    if (!removed) {
+      res.status(404).json({ error: 'العملية غير موجودة.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'المسار غير موجود.' });
+  });
+
+  if (fs.existsSync(PUBLIC_DIR)) {
+    app.use(
+      express.static(PUBLIC_DIR, {
+        index: 'index.html',
+        dotfiles: 'deny',
+        etag: true,
+        maxAge: '1h',
+        setHeaders: (res, file) => {
+          if (file.endsWith('index.html') || file.endsWith('sw.js') || file.endsWith('manifest.webmanifest')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.status(404).json({ error: 'المسار غير موجود.' });
+        return;
+      }
+      res.sendFile(path.join(PUBLIC_DIR, 'index.html'), (error) => {
+        if (error) next(error);
+      });
+    });
+  }
+
+  app.use((error, _req, res, next) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+    if (error instanceof ToolError) {
+      res.status(error.status).json({ error: error.message, errorCode: error.code });
+      return;
+    }
+    if (error?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'طلب غير صالح.' });
+      return;
+    }
+    if (error?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'الطلب كبير جداً.' });
+      return;
+    }
+    console.error('[qatfa] unhandled:', error);
+    res.status(500).json({ error: 'حدث خطأ غير متوقع. أعد المحاولة.' });
+  });
+
+  return app;
+}
