@@ -7,3 +7,10 @@ font.css
 .DS_Store
 .env
 .env.*
+
+.pub-*
+.deploy.json
+.railway-list.json
+.server.log
+.server.err
+
