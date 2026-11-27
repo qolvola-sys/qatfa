@@ -14,3 +14,7 @@ font.css
 .server.log
 .server.err
 
+.t.*
+.a.*
+.ck.txt
+
