@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LIMITS, TMP_DIR, DATA_DIR } from './paths.js';
-import { addSong, getSong, publicSong } from './library.js';
+import { LIMITS, TMP_DIR } from './paths.js';
+import { addSong, getSong, publicSong, reserveSpace } from './library.js';
 import { ensureOwnerDirs } from './owners.js';
 import { getSettings } from './settings.js';
 import { cacheCover } from './art.js';
@@ -446,6 +446,8 @@ async function runJob(job) {
   const clipLength =
     job.start !== null && job.end !== null ? job.end - job.start : info.duration;
 
+  let neededBytes = 0;
+
   if (job.kind === 'video' && job.height) {
     const target = info.formats.find((format) => format.height === Number(job.height));
     if (!target) {
@@ -454,6 +456,7 @@ async function runJob(job) {
     const estimate = target.sizeBytes
       ? Math.round((target.sizeBytes * clipLength) / Math.max(1, info.duration))
       : null;
+    neededBytes = estimate || 0;
     if (estimate && estimate > LIMITS.maxFileMb * 1024 * 1024) {
       throw new ToolError(
         `الحجم المتوقع (${Math.ceil(estimate / 1048576)} م.ب) أكبر من الحد المسموح (${LIMITS.maxFileMb} م.ب). اختر جودة أقل أو اقتطع جزءاً أقصر.`,
@@ -470,6 +473,7 @@ async function runJob(job) {
         : info.audio.sizeBytes
           ? Math.round((info.audio.sizeBytes * clipLength) / Math.max(1, info.duration))
           : null;
+    neededBytes = estimate || 0;
     if (estimate && estimate > LIMITS.maxFileMb * 1024 * 1024) {
       throw new ToolError(
         `الحجم المتوقع (${Math.ceil(estimate / 1048576)} م.ب) أكبر من الحد المسموح. اقتطع جزءاً أقصر.`,
@@ -479,14 +483,8 @@ async function runJob(job) {
     }
   }
 
-  try {
-    const stat = fs.statfsSync(DATA_DIR);
-    const free = Number(stat.bavail) * Number(stat.bsize);
-    if (Number.isFinite(free) && free > 0 && free < 150 * 1024 * 1024) {
-      throw new ToolError('مساحة الخادم ممتلئة مؤقتاً. أعد المحاولة بعد قليل.', 507, 'no_space');
-    }
-  } catch (error) {
-    if (error instanceof ToolError) throw error;
+  if (!reserveSpace(neededBytes)) {
+    throw new ToolError('مساحة الخادم ممتلئة مؤقتاً. أعد المحاولة بعد قليل.', 507, 'no_space');
   }
 
   job.phase = 'downloading';

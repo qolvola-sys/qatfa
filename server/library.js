@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { LIMITS } from './paths.js';
+import { DATA_DIR, LIMITS } from './paths.js';
 import { ownerPaths, ensureOwnerDirs } from './owners.js';
 
 const MAX_SONGS = 200;
@@ -251,4 +251,47 @@ export function enforceGlobalLimit() {
     removed += 1;
   }
   return removed;
+}
+
+/** Free bytes on the data volume, or null when the filesystem cannot report it. */
+export function freeBytes() {
+  try {
+    const stat = fs.statfsSync(DATA_DIR);
+    const free = Number(stat.bavail) * Number(stat.bsize);
+    return Number.isFinite(free) && free > 0 ? free : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Make room for an incoming download: drop expired clips first, then the
+ * oldest non-favourite ones, until the estimate plus a safety margin fits.
+ * Returns false when the volume is still too full to start safely.
+ */
+export function reserveSpace(needed) {
+  const margin = 96 * 1024 * 1024;
+  const target = Math.max(0, Number(needed) || 0) + margin;
+  let free = freeBytes();
+  if (free === null || free >= target) return true;
+
+  sweepAll();
+  free = freeBytes();
+  if (free === null || free >= target) return true;
+
+  const candidates = [];
+  for (const [ownerId, data] of store.entries()) {
+    for (const song of data.songs) {
+      if (song.favorite) continue;
+      if (!Number(song.size)) continue;
+      candidates.push({ ownerId, song });
+    }
+  }
+  candidates.sort((a, b) => a.song.createdAt - b.song.createdAt);
+  for (const { ownerId, song } of candidates) {
+    if (free >= target) break;
+    free += Number(song.size) || 0;
+    removeSong(ownerId, song.id, { silent: true });
+  }
+  return free >= target;
 }
