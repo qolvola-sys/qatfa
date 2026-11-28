@@ -21,6 +21,7 @@ export type ClipRequest = {
 type Props = {
   video: VideoInfo;
   settings: Settings;
+  maxFileMb: number;
   onAdd: (request: ClipRequest) => void;
   onPreview: (start: number, end: number) => void;
   onModeChange: (mode: 'fast' | 'exact') => void;
@@ -33,7 +34,7 @@ function pickHeight(video: VideoInfo, preferred: number): number {
   return heights.find((height) => height <= preferred) ?? heights[heights.length - 1];
 }
 
-export function VideoWorkspace({ video, settings, onAdd, onPreview, onModeChange }: Props) {
+export function VideoWorkspace({ video, settings, maxFileMb, onAdd, onPreview, onModeChange }: Props) {
   const duration = video.duration ?? 0;
   const [kind, setKind] = useState<'video' | 'audio'>('video');
   const [height, setHeight] = useState(() => pickHeight(video, settings.defaultHeight));
@@ -100,6 +101,7 @@ export function VideoWorkspace({ video, settings, onAdd, onPreview, onModeChange
   };
 
   const thumbUrl = useMemo(() => `/api/thumb?u=${encodeURIComponent(video.thumbnail)}`, [video.thumbnail]);
+  const oversize = Boolean(estimated && maxFileMb && estimated > maxFileMb * 1024 * 1024);
   const presets: Array<{ label: string; value: number | 'full' }> = [
     { label: 'المقطع كامل', value: 'full' },
     { label: '15 ثانية', value: 15 },
@@ -235,7 +237,12 @@ export function VideoWorkspace({ video, settings, onAdd, onPreview, onModeChange
           </div>
 
           <div className="cta-row">
-            <button type="button" className="btn btn-primary btn-lg" onClick={submit} disabled={!duration}>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={submit}
+              disabled={!duration || oversize}
+            >
               <Icon name="download" size={18} />
               {isFull ? 'تنزيل الفيديو' : `تنزيل المقطع · ${formatDuration(clipDuration)}`}
             </button>
@@ -249,9 +256,16 @@ export function VideoWorkspace({ video, settings, onAdd, onPreview, onModeChange
               <Icon name="play" size={17} />
             </button>
           </div>
-          <p className="hint" style={{ marginTop: 9 }}>
-            أضف أكثر من مقطع: عدّل البداية والنهاية ثم اضغط تنزيل مرة أخرى.
-          </p>
+          {oversize ? (
+            <p className="hint" style={{ marginTop: 9, color: 'var(--bad)' }}>
+              الحجم المتوقع {formatBytes(estimated as number)} يتجاوز حد التنزيل ({maxFileMb} م.ب).
+              اختر جودة أقل أو اقتطع جزءاً أقصر.
+            </p>
+          ) : (
+            <p className="hint" style={{ marginTop: 9 }}>
+              أضف أكثر من مقطع: عدّل البداية والنهاية ثم اضغط تنزيل مرة أخرى.
+            </p>
+          )}
         </div>
       </div>
     </div>

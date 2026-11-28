@@ -589,7 +589,8 @@ export function stamp(seconds) {
 }
 
 function videoSelector(height) {
-  const cap = height ? `[height<=${height}]` : '';
+  // Exact height: never let a fallback client silently downgrade the quality.
+  const cap = height ? `[height=${height}]` : '';
   return [
     `bv*${cap}[vcodec^=avc][ext=mp4]+ba[acodec^=mp4a][ext=m4a]`,
     `bv*${cap}[vcodec^=av01][ext=mp4]+ba[acodec^=mp4a][ext=m4a]`,

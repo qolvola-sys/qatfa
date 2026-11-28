@@ -429,6 +429,7 @@ export default function App() {
             onResolve={(url) => void resolve(url)}
             onBatch={(urls) => void batch(urls)}
             onAdd={(request) => void addClip(request)}
+            maxFileMb={config.limits.maxFileMb}
             onPreview={(start, end) => setPreview({ start, end })}
             onClearVideo={() => {
               setVideo(null);

@@ -17,6 +17,7 @@ type Props = {
   onResolve: (url: string) => void;
   onBatch: (urls: string[]) => void;
   onAdd: (request: ClipRequest) => void;
+  maxFileMb: number;
   onPreview: (start: number, end: number) => void;
   onClearVideo: () => void;
   onModeChange: (mode: 'fast' | 'exact') => void;
@@ -37,6 +38,7 @@ export function Home({
   onResolve,
   onBatch,
   onAdd,
+  maxFileMb,
   onPreview,
   onClearVideo,
   onModeChange,
@@ -64,6 +66,7 @@ export function Home({
           <VideoWorkspace
             video={video}
             settings={settings}
+            maxFileMb={maxFileMb}
             onAdd={onAdd}
             onPreview={onPreview}
             onModeChange={onModeChange}

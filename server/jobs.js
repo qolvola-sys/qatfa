@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LIMITS, TMP_DIR } from './paths.js';
+import { LIMITS, TMP_DIR, DATA_DIR } from './paths.js';
 import { addSong, getSong, publicSong } from './library.js';
 import { ensureOwnerDirs } from './owners.js';
 import { getSettings } from './settings.js';
@@ -441,6 +441,52 @@ async function runJob(job) {
     if (job.end - job.start > LIMITS.maxClipSeconds) {
       throw new ToolError('المقطع أطول من الحد المسموح.', 400, 'too_long');
     }
+  }
+
+  const clipLength =
+    job.start !== null && job.end !== null ? job.end - job.start : info.duration;
+
+  if (job.kind === 'video' && job.height) {
+    const target = info.formats.find((format) => format.height === Number(job.height));
+    if (!target) {
+      throw new ToolError('هذه الجودة لم تعد متاحة لهذا الفيديو. اختر جودة أخرى.', 409, 'quality');
+    }
+    const estimate = target.sizeBytes
+      ? Math.round((target.sizeBytes * clipLength) / Math.max(1, info.duration))
+      : null;
+    if (estimate && estimate > LIMITS.maxFileMb * 1024 * 1024) {
+      throw new ToolError(
+        `الحجم المتوقع (${Math.ceil(estimate / 1048576)} م.ب) أكبر من الحد المسموح (${LIMITS.maxFileMb} م.ب). اختر جودة أقل أو اقتطع جزءاً أقصر.`,
+        413,
+        'too_large',
+      );
+    }
+  }
+
+  if (job.kind === 'audio') {
+    const estimate =
+      job.audioFormat === 'mp3'
+        ? Math.round((clipLength * 320_000) / 8)
+        : info.audio.sizeBytes
+          ? Math.round((info.audio.sizeBytes * clipLength) / Math.max(1, info.duration))
+          : null;
+    if (estimate && estimate > LIMITS.maxFileMb * 1024 * 1024) {
+      throw new ToolError(
+        `الحجم المتوقع (${Math.ceil(estimate / 1048576)} م.ب) أكبر من الحد المسموح. اقتطع جزءاً أقصر.`,
+        413,
+        'too_large',
+      );
+    }
+  }
+
+  try {
+    const stat = fs.statfsSync(DATA_DIR);
+    const free = Number(stat.bavail) * Number(stat.bsize);
+    if (Number.isFinite(free) && free > 0 && free < 150 * 1024 * 1024) {
+      throw new ToolError('مساحة الخادم ممتلئة مؤقتاً. أعد المحاولة بعد قليل.', 507, 'no_space');
+    }
+  } catch (error) {
+    if (error instanceof ToolError) throw error;
   }
 
   job.phase = 'downloading';
