@@ -187,7 +187,7 @@ export function LibraryView({
                   <span className="chip" style={{ height: 21, padding: '0 7px', fontSize: 10.5 }}>
                     {item.kind === 'audio' ? 'MP3' : item.height ? qualityLabel(item.height) : 'فيديو'}
                   </span>
-                  {item.kind === 'video' && item.clipEnd > item.clipStart ? (
+                  {(item.clipped ?? item.clipStart > 0.05) ? (
                     <span className="tabular">
                       {formatDuration(item.clipStart)}–{formatDuration(item.clipEnd)}
                     </span>

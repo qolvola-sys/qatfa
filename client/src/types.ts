@@ -79,6 +79,8 @@ export type LibraryItem = {
   ext: string;
   size: number;
   duration: number;
+  sourceDuration?: number;
+  clipped?: boolean;
   clipStart: number;
   clipEnd: number;
   sourceUrl: string | null;

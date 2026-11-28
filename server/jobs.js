@@ -536,6 +536,8 @@ async function runJob(job) {
     ext,
     size,
     duration: clipDuration,
+    sourceDuration: info.duration,
+    clipped: job.start !== null || job.end !== null,
     clipStart: job.start ?? 0,
     clipEnd: job.end ?? job.duration,
     sourceUrl: job.url,

@@ -231,18 +231,23 @@ export default function App() {
         push('لا يمكن إعادة إنشاء هذا العنصر.', 'error');
         return;
       }
-      const start = item.kind === 'video' && item.clipStart > 0 ? item.clipStart : null;
-      const end = item.kind === 'video' && item.clipEnd > item.clipStart ? item.clipEnd : null;
+      const clipped =
+        typeof item.clipped === 'boolean'
+          ? item.clipped
+          : item.clipStart > 0.05 ||
+            (typeof item.sourceDuration === 'number' && item.clipEnd < item.sourceDuration - 0.05);
+      const start = clipped ? item.clipStart : null;
+      const end = clipped ? item.clipEnd : null;
       await addJobs(
         [
           {
             url: item.sourceUrl,
             kind: item.kind,
             height: item.height || undefined,
-            audioFormat: 'mp3',
+            audioFormat: item.ext === '.m4a' ? 'm4a' : 'mp3',
             start,
             end,
-            duration: end && start ? end - start : undefined,
+            duration: clipped ? Math.max(0, item.clipEnd - item.clipStart) : undefined,
             title: item.title,
             channel: item.channel,
             thumbnail: item.thumbnail,
