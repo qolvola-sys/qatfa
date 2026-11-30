@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LIMITS, ffmpegDir, resolveBin } from './paths.js';
+import { DATA_DIR, LIMITS, ffmpegDir, resolveBin } from './paths.js';
 
 const VIDEO_HOSTS = new Set([
   'youtube.com',
@@ -277,12 +277,12 @@ export function cleanToolError(error) {
  * ------------------------------------------------------------------ */
 
 const DEFAULT_CHAINS = [
-  ['android'],
-  ['default', 'mweb'],
+  ['tv_embedded'],
   ['android_vr'],
-  ['tv'],
-  ['ios'],
+  ['default', 'mweb'],
+  ['android'],
   ['web_safari'],
+  ['ios'],
 ];
 
 function clientChains() {
@@ -312,12 +312,43 @@ function youtubeArgs(chain, { pot = true } = {}) {
   const parts = [`player_client=${chain.join(',')}`];
   if (pot) parts.push('formats=missing_pot,duplicate');
   const args = ['--extractor-args', `youtube:${parts.join(';')}`];
-  const cookies = String(process.env.QATFA_COOKIES || '').trim();
-  if (cookies && fs.existsSync(cookies)) args.push('--cookies', cookies);
+  const cookies = cookiesFile();
+  if (cookies) args.push('--cookies', cookies);
   const proxy = String(process.env.QATFA_PROXY || '').trim();
   if (proxy) args.push('--proxy', proxy);
   if (/^(1|true|yes|on)$/i.test(String(process.env.QATFA_IPV6 || '').trim())) args.push('--force-ipv6');
   return args;
+}
+
+let resolvedCookies = null;
+
+/** QATFA_COOKIES may be a file path or the Netscape file itself, base64 encoded. */
+function cookiesFile() {
+  if (resolvedCookies && fs.existsSync(resolvedCookies)) return resolvedCookies;
+  const raw = String(process.env.QATFA_COOKIES || '').trim();
+  if (!raw) return null;
+  if (fs.existsSync(raw)) {
+    resolvedCookies = raw;
+    return resolvedCookies;
+  }
+  if (raw.length > 120 && !/\s/.test(raw)) {
+    try {
+      const file = path.join(DATA_DIR, 'cookies.txt');
+      fs.writeFileSync(file, Buffer.from(raw, 'base64'), { mode: 0o600 });
+      resolvedCookies = file;
+      return resolvedCookies;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Borrow a real browser TLS fingerprint; helps on flagged datacenter IPs. */
+function impersonateArgs() {
+  const value = String(process.env.QATFA_IMPERSONATE || '').trim();
+  if (!value || /^(0|false|off|no|none)$/i.test(value)) return [];
+  return ['--impersonate', value];
 }
 
 function ffmpegArgs() {
@@ -339,18 +370,24 @@ export async function readInfo(url, job = null, { force = false } = {}) {
     if (hit && Date.now() - hit.at < INFO_TTL_MS) return hit.info;
   }
 
-  // Metadata needs the full quality ladder, which only the web-ish clients
-  // expose. Downloads still prefer the fast clients for small heights.
+  // YouTube serves a different (sometimes 360p-only) format ladder per client
+  // and per IP reputation. Try a few clients and keep the richest ladder
+  // instead of trusting the first one that answers.
   const base = clientChains();
-  const chains = [...orderedChains()].sort(
-    (a, b) => Number(b.includes('default')) - Number(a.includes('default')),
-  );
+  const chains = orderedChains();
+  const started = Date.now();
+  let best = null;
   let lastError = null;
+  let attempts = 0;
 
   for (const chain of chains) {
+    if (attempts >= 4) break;
+    if (attempts > 0 && Date.now() - started > 24_000) break;
     if (job?.status && !['running', 'queued'].includes(job.status)) {
       throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
     }
+    attempts += 1;
+
     const args = [
       '--ignore-config',
       '-J',
@@ -364,17 +401,20 @@ export async function readInfo(url, job = null, { force = false } = {}) {
       '--extractor-retries',
       '1',
       ...youtubeArgs(chain),
+      ...impersonateArgs(),
       ...ffmpegArgs(),
       url,
     ];
     try {
-      const stdout = await runTool(args, { job, timeoutMs: 32_000, maxBuffer: 48 * 1024 * 1024 });
+      const stdout = await runTool(args, { job, timeoutMs: 20_000, maxBuffer: 48 * 1024 * 1024 });
       const info = JSON.parse(String(stdout).trim());
       if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
-      if (id) infoCache.set(id, { at: Date.now(), info });
-      const index = base.findIndex((entry) => entry.join(',') === chain.join(','));
-      if (index >= 0) markChain(index);
-      return info;
+      const { max } = ladderScore(info);
+      if (!best || max > best.max) {
+        best = { info, max, chain };
+      }
+      if (max >= 720) break;
+      if (best && max <= best.max && attempts > 1) break;
     } catch (error) {
       lastError = error;
       if (job?.status === 'cancelled') throw error;
@@ -382,9 +422,26 @@ export async function readInfo(url, job = null, { force = false } = {}) {
     }
   }
 
+  if (best) {
+    if (id) infoCache.set(id, { at: Date.now(), info: best.info });
+    const index = base.findIndex((entry) => entry.join(',') === best.chain.join(','));
+    if (index >= 0) markChain(index);
+    return best.info;
+  }
+
   throw lastError instanceof ToolError
     ? lastError
     : new ToolError('تعذّر قراءة بيانات الفيديو من يوتيوب.', 502, 'metadata');
+}
+
+function ladderScore(info) {
+  const heights = new Set();
+  for (const format of info?.formats || []) {
+    const height = Number(format?.height);
+    if (Number.isFinite(height) && height > 0) heights.add(Math.round(height));
+  }
+  const max = heights.size ? Math.max(...heights) : 0;
+  return { max, count: heights.size };
 }
 
 function finite(value) {
@@ -534,6 +591,7 @@ export async function searchVideos(query, limit = 24) {
     '--playlist-end',
     String(count),
     ...youtubeArgs(chain, { pot: false }),
+    ...impersonateArgs(),
     `ytsearch${count}:${q}`,
   ];
 
@@ -645,6 +703,7 @@ export async function downloadMedia(job) {
       '--progress-template',
       'download:QATFA|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes_estimate)s',
       ...youtubeArgs(chain),
+      ...impersonateArgs(),
       ...ffmpegArgs(),
       '-o',
       output,
