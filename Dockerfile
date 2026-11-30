@@ -21,7 +21,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ffmpeg python3 python3-pip ca-certificates tini gosu \
  && pip3 install --no-cache-dir --break-system-packages \
-      'yt-dlp[default]==2026.10.26' 'curl-cffi>=0.5.10' bgutil-ytdlp-pot-provider==2.0.2 \
+      'yt-dlp[default]==2026.11.23' 'curl-cffi>=0.5.10' bgutil-ytdlp-pot-provider==2.0.2 \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
  && install -d -o node -g node /data
 
