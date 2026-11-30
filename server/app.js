@@ -7,7 +7,7 @@ import { ownerMiddleware } from './owners.js';
 import { publicSettings, saveSettings } from './settings.js';
 import { getSong, publicSong, removeSong, resolveOwnedFile, snapshot, updateSong } from './library.js';
 import { serveThumbnail, resolveArtFile } from './art.js';
-import { canonicalUrl, probeClients, probeUrl, searchVideos, suggest, ToolError } from './ytdlp.js';
+import { canonicalUrl, probeClients, probeUrl, readInfo, searchVideos, suggest, ToolError } from './ytdlp.js';
 import {
   cancelJob,
   getJob,
@@ -224,6 +224,60 @@ export function createApp() {
       const clients = String(req.query.clients || '').split(',').map((item) => item.trim()).filter(Boolean);
       const imp = req.query.imp === undefined ? null : req.query.imp === '1';
       res.json({ url, results: await probeClients(url, clients, imp) });
+    }),
+  );
+
+  app.get(
+    '/api/diag/format',
+    asyncRoute(async (req, res) => {
+      if (process.env.QATFA_DIAG !== '1' || String(req.query.key || '') !== String(process.env.QATFA_DIAG_KEY || '')) {
+        res.status(404).json({ error: 'not found' });
+        return;
+      }
+      const url = canonicalUrl(String(req.query.url || ''));
+      if (!url) {
+        res.status(400).json({ error: 'bad url' });
+        return;
+      }
+      const height = Number(req.query.height) || 1080;
+      const info = await readInfo(url, null, { force: true });
+      const candidates = (info.formats || [])
+        .filter((format) => Math.round(Number(format.height)) === height && format.vcodec && format.vcodec !== 'none')
+        .sort((a, b) => String(a.vcodec).localeCompare(String(b.vcodec)));
+      const results = [];
+      for (const format of candidates.slice(0, 4)) {
+        const parsed = new URL(format.url);
+        for (const withUa of [false, true]) {
+          const headers = { range: 'bytes=0-1023' };
+          if (withUa) headers['user-agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+          try {
+            const response = await fetch(format.url, { headers, signal: AbortSignal.timeout(15_000) });
+            const body = Buffer.from(await response.arrayBuffer());
+            results.push({
+              id: format.format_id,
+              codec: format.vcodec,
+              ext: format.ext,
+              status: response.status,
+              bytes: body.length,
+              urlIp: parsed.searchParams.get('ip'),
+              host: parsed.host,
+              ua: withUa,
+            });
+          } catch (error) {
+            results.push({ id: format.format_id, codec: format.vcodec, ua: withUa, error: String(error.message).slice(0, 120) });
+          }
+        }
+      }
+      const ips = [];
+      for (let i = 0; i < 3; i += 1) {
+        try {
+          const response = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(10_000) });
+          ips.push((await response.text()).trim());
+        } catch {
+          ips.push('err');
+        }
+      }
+      res.json({ ips, height, results });
     }),
   );
 
