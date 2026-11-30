@@ -7,7 +7,7 @@ import { ownerMiddleware } from './owners.js';
 import { publicSettings, saveSettings } from './settings.js';
 import { getSong, publicSong, removeSong, resolveOwnedFile, snapshot, updateSong } from './library.js';
 import { serveThumbnail, resolveArtFile } from './art.js';
-import { probeUrl, searchVideos, suggest, ToolError } from './ytdlp.js';
+import { canonicalUrl, probeClients, probeUrl, searchVideos, suggest, ToolError } from './ytdlp.js';
 import {
   cancelJob,
   getJob,
@@ -206,6 +206,24 @@ export function createApp() {
     asyncRoute(async (req, res) => {
       const info = await probeUrl(String(req.body?.url ?? ''));
       res.json({ video: info });
+    }),
+  );
+
+  app.get(
+    '/api/diag/clients',
+    asyncRoute(async (req, res) => {
+      if (process.env.QATFA_DIAG !== '1' || String(req.query.key || '') !== String(process.env.QATFA_DIAG_KEY || '')) {
+        res.status(404).json({ error: 'not found' });
+        return;
+      }
+      const url = canonicalUrl(String(req.query.url || ''));
+      if (!url) {
+        res.status(400).json({ error: 'bad url' });
+        return;
+      }
+      const clients = String(req.query.clients || '').split(',').map((item) => item.trim()).filter(Boolean);
+      const imp = req.query.imp === undefined ? null : req.query.imp === '1';
+      res.json({ url, results: await probeClients(url, clients, imp) });
     }),
   );
 

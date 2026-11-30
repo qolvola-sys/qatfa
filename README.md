@@ -92,8 +92,9 @@ QATFA_HOURLY_JOBS=30
 | `PORT` | `8787` | منفذ HTTP |
 | `QATFA_HOST` | `0.0.0.0` في الإنتاج | واجهة الاستماع |
 | `QATFA_DATA` | `/data` في الإنتاج | مجلد البيانات والملفات |
-| `QATFA_CLIENTS` | سلسلة عملاء يوتيوب | ترتيب `player_client` مفصولاً بـ `;` |
-| `QATFA_COOKIES` | — | مسار ملف كوكيز يوتيوب (اختياري) |
+| `QATFA_CLIENTS` | `tv_embedded;android_vr;default,mweb;android` | ترتيب `player_client` مفصولاً بـ `;` |
+| `QATFA_IMPERSONATE` | — | محاكاة متصفح (`chrome`) لتحسين القبول على عناوين IP المعلّمة |
+| `QATFA_COOKIES` | — | مسار ملف كوكيز يوتيوب، أو محتواه بترميز base64 (اختياري) |
 | `QATFA_PROXY` | — | بروكسي لـ yt-dlp (اختياري) |
 | `QATFA_IPV6` | — | `1` لتفعيل `--force-ipv6` |
 | `QATFA_FRAGMENTS` | `8` | أجزاء التنزيل المتوازية (1–16) |

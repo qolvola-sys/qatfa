@@ -444,6 +444,45 @@ function ladderScore(info) {
   return { max, count: heights.size };
 }
 
+/** Diagnostic only: run one metadata probe per client to see the real ladder. */
+export async function probeClients(url, clients, impersonate = null) {
+  const list = Array.isArray(clients) && clients.length
+    ? clients
+    : ['tv_embedded', 'android_vr', 'default', 'android', 'mweb', 'web', 'web_safari', 'tv', 'ios'];
+  const imp = impersonate === null ? impersonateArgs() : impersonate ? ['--impersonate', 'chrome'] : [];
+  const out = [];
+  for (const client of list.slice(0, 16)) {
+    const args = [
+      '--ignore-config',
+      '-J',
+      '--no-warnings',
+      '--no-playlist',
+      '--no-colors',
+      '--socket-timeout',
+      '10',
+      '--retries',
+      '1',
+      '--extractor-retries',
+      '1',
+      '--extractor-args',
+      `youtube:player_client=${client};formats=missing_pot,duplicate`,
+      ...imp,
+      ...ffmpegArgs(),
+      url,
+    ];
+    const started = Date.now();
+    try {
+      const stdout = await runTool(args, { timeoutMs: 20_000, maxBuffer: 64 * 1024 * 1024 });
+      const info = JSON.parse(String(stdout).trim());
+      const heights = [...new Set((info.formats || []).filter((f) => Number(f.height) > 0).map((f) => Math.round(f.height)))].sort((a, b) => b - a);
+      out.push({ client, ok: true, heights, formats: (info.formats || []).length, ms: Date.now() - started });
+    } catch (error) {
+      out.push({ client, ok: false, error: cleanToolError(error), ms: Date.now() - started });
+    }
+  }
+  return out;
+}
+
 function finite(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : null;
