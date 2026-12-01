@@ -99,11 +99,6 @@ start_warp() {
 
   echo '[qatfa] WARP unavailable; continuing without it' >&2
   tail -n 12 /tmp/warp.log >&2 2>/dev/null || true
-  if [ -n "$warp_pid" ]; then
-    kill -TERM "$warp_pid" 2>/dev/null || true
-    wait "$warp_pid" 2>/dev/null || true
-    warp_pid=''
-  fi
 }
 
 start_warp

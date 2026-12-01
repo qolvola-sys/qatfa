@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import express from 'express';
 import compression from 'compression';
 import { LIMITS, PUBLIC_DIR, VERSION } from './paths.js';
@@ -329,6 +330,35 @@ export function createApp() {
       }
 
       res.json({ ips, height, results, hls, audio });
+    }),
+  );
+
+  app.get(
+    '/api/diag/net',
+    asyncRoute(async (req, res) => {
+      if (process.env.QATFA_DIAG !== '1' || String(req.query.key || '') !== String(process.env.QATFA_DIAG_KEY || '')) {
+        res.status(404).json({ error: 'not found' });
+        return;
+      }
+      const target = String(req.query.url || 'https://api.ipify.org');
+      const results = {};
+      for (const [name, args] of [
+        ['direct', ['-fsS', '--max-time', '12', target]],
+        ['warp', ['-fsS', '--max-time', '12', '--socks5', '127.0.0.1:25344', target]],
+      ]) {
+        try {
+          const out = execFileSync('curl', args, { encoding: 'utf8', timeout: 15_000 });
+          results[name] = { ok: true, out: out.trim().slice(0, 400) };
+        } catch (error) {
+          results[name] = {
+            ok: false,
+            code: error.status,
+            out: String(error.stdout || '').trim().slice(0, 200),
+            err: String(error.stderr || error.message || '').trim().slice(0, 300),
+          };
+        }
+      }
+      res.json(results);
     }),
   );
 
