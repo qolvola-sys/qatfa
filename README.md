@@ -95,7 +95,7 @@ QATFA_HOURLY_JOBS=30
 | `QATFA_CLIENTS` | `tv_embedded;android_vr;default,mweb;android` | ترتيب `player_client` مفصولاً بـ `;` |
 | `QATFA_WARP` | `1` | تفعيل Cloudflare WARP تلقائياً لتمرير yt-dlp عبر عنوان IP نظيف |
 | `QATFA_JS_RUNTIMES` | `node` | محرك JavaScript لتشغيل سكربت مشغّل يوتيوب (يفتح كامل سلم الجودات) |
-| `QATFA_POT` | — | `1` لتفعيل رموز PO عبر مزوّد bgutil (غير مطلوب افتراضياً) |
+| `QATFA_POT` | `1` | تفعيل رموز PO عبر مزوّد bgutil (يفتح الجودات العالية ويتجاوز طلب التحقق) |
 | `QATFA_IMPERSONATE` | — | محاكاة متصفح (`chrome`) لتحسين القبول على عناوين IP المعلّمة |
 | `QATFA_COOKIES` | — | مسار ملف كوكيز يوتيوب، أو محتواه بترميز base64 (اختياري) |
 | `QATFA_PROXY` | — | بروكسي خارجي لـ yt-dlp؛ عند ضبطه يُلغى WARP التلقائي |

@@ -434,6 +434,8 @@ export function createApp() {
       const warp = 'socks5://127.0.0.1:25344';
       const all = [
         { name: 'direct-tv-nopot', proxy: null, client: 'tv_embedded', pot: false },
+        { name: 'direct-androidvr', proxy: null, client: 'android_vr', pot: false },
+        { name: 'direct-default-nopot', proxy: null, client: 'default', pot: false },
         { name: 'warp-tv-nopot', proxy: warp, client: 'tv_embedded', pot: false },
         { name: 'warp-tv-pot', proxy: warp, client: 'tv_embedded', pot: true },
         { name: 'warp-androidvr', proxy: warp, client: 'android_vr', pot: false },

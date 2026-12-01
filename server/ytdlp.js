@@ -277,12 +277,11 @@ export function cleanToolError(error) {
  * ------------------------------------------------------------------ */
 
 const DEFAULT_CHAINS = [
-  ['tv_embedded'],
+  ['web'],
+  ['default'],
   ['android_vr'],
-  ['default', 'mweb'],
-  ['android'],
-  ['web_safari'],
   ['ios'],
+  ['android'],
 ];
 
 function clientChains() {
@@ -309,7 +308,9 @@ function markChain(index) {
 }
 
 function potEnabled() {
-  return /^(1|true|yes|on)$/i.test(String(process.env.QATFA_POT || '').trim());
+  const raw = String(process.env.QATFA_POT || '').trim();
+  if (!raw) return true;
+  return /^(1|true|yes|on)$/i.test(raw);
 }
 
 /** YouTube's player JS must be executed to unlock the full format ladder. */
