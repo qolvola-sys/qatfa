@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import express from 'express';
 import compression from 'compression';
 import { LIMITS, PUBLIC_DIR, VERSION } from './paths.js';
@@ -359,6 +360,61 @@ export function createApp() {
         }
       }
       res.json(results);
+    }),
+  );
+
+  app.get(
+    '/api/diag/ytdlp',
+    asyncRoute(async (req, res) => {
+      if (process.env.QATFA_DIAG !== '1' || String(req.query.key || '') !== String(process.env.QATFA_DIAG_KEY || '')) {
+        res.status(404).json({ error: 'not found' });
+        return;
+      }
+      const url = canonicalUrl(String(req.query.url || ''));
+      if (!url) {
+        res.status(400).json({ error: 'bad url' });
+        return;
+      }
+      const client = String(req.query.client || 'tv_embedded');
+      const proxy = String(req.query.proxy || process.env.QATFA_PROXY || 'socks5://127.0.0.1:25344');
+      const started = Date.now();
+      try {
+        const { stdout } = await promisify(execFile)(
+          'yt-dlp',
+          [
+            '--ignore-config',
+            '-J',
+            '--no-warnings',
+            '--no-playlist',
+            '--no-colors',
+            '--socket-timeout',
+            '30',
+            '--retries',
+            '1',
+            '--extractor-retries',
+            '1',
+            '--proxy',
+            proxy,
+            '--extractor-args',
+            `youtube:player_client=${client};formats=missing_pot,duplicate`,
+            url,
+          ],
+          { encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 },
+        );
+        const info = JSON.parse(stdout);
+        const heights = [...new Set((info.formats || []).filter((format) => format.height).map((format) => format.height))].sort((a, b) => b - a);
+        res.json({ ok: true, ms: Date.now() - started, title: info.title, heights, formats: (info.formats || []).length });
+      } catch (error) {
+        res.json({
+          ok: false,
+          ms: Date.now() - started,
+          code: error.code,
+          killed: error.killed,
+          signal: error.signal,
+          stderr: String(error.stderr || '').slice(-2000),
+          stdout: String(error.stdout || '').slice(-500),
+        });
+      }
     }),
   );
 

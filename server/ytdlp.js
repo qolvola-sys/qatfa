@@ -382,7 +382,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
 
   for (const chain of chains) {
     if (attempts >= 4) break;
-    if (attempts > 0 && Date.now() - started > 24_000) break;
+    if (attempts > 0 && Date.now() - started > 60_000) break;
     if (job?.status && !['running', 'queued'].includes(job.status)) {
       throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
     }
@@ -395,7 +395,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
       '--no-playlist',
       '--no-colors',
       '--socket-timeout',
-      '12',
+      '25',
       '--retries',
       '1',
       '--extractor-retries',
@@ -406,7 +406,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
       url,
     ];
     try {
-      const stdout = await runTool(args, { job, timeoutMs: 20_000, maxBuffer: 48 * 1024 * 1024 });
+      const stdout = await runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 });
       const info = JSON.parse(String(stdout).trim());
       if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
       const { max } = ladderScore(info);
@@ -733,7 +733,7 @@ export async function downloadMedia(job) {
       '--concurrent-fragments',
       String(LIMITS.fragments),
       '--socket-timeout',
-      '15',
+      '30',
       '--windows-filenames',
       '--match-filters',
       `!is_live & duration <= ${LIMITS.maxSourceSeconds}`,
