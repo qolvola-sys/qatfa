@@ -382,6 +382,13 @@ function ffmpegArgs() {
 
 const infoCache = new Map();
 const INFO_TTL_MS = 10 * 60 * 1000;
+// The client that produced the best ladder for a video is the one most likely
+// to hand back the same formats when the download starts.
+const chainFor = new Map();
+// Reusing the extracted info JSON avoids a second player request per job, which
+// is what triggers YouTube's "confirm you're not a bot" wall.
+const infoFiles = new Map();
+const INFO_DIR = path.join(DATA_DIR, 'cache', 'info');
 
 export async function readInfo(url, job = null, { force = false } = {}) {
   const id = videoIdFrom(url);
@@ -444,6 +451,17 @@ export async function readInfo(url, job = null, { force = false } = {}) {
 
   if (best) {
     if (id) infoCache.set(id, { at: Date.now(), info: best.info });
+    if (id) chainFor.set(id, best.chain);
+    if (id) {
+      try {
+        fs.mkdirSync(INFO_DIR, { recursive: true });
+        const file = path.join(INFO_DIR, `${id}.json`);
+        fs.writeFileSync(file, JSON.stringify(best.info));
+        infoFiles.set(id, { at: Date.now(), file });
+      } catch {
+        // Re-extracting is still possible when the cache cannot be written.
+      }
+    }
     const index = base.findIndex((entry) => entry.join(',') === best.chain.join(','));
     if (index >= 0) markChain(index);
     return best.info;
@@ -738,7 +756,12 @@ export async function downloadMedia(job) {
   const workDir = job.workDir;
   const output = path.join(workDir, 'clip.%(ext)s');
 
-  const buildArgs = (chain) => {
+  const videoKey = videoIdFrom(job.url) || '';
+  const cachedInfo = videoKey ? infoFiles.get(videoKey) : null;
+  const infoPath =
+    cachedInfo && Date.now() - cachedInfo.at < INFO_TTL_MS && fs.existsSync(cachedInfo.file) ? cachedInfo.file : null;
+
+  const buildArgs = (chain, fromInfo = false) => {
     const args = [
       '--ignore-config',
       '--no-playlist',
@@ -785,38 +808,47 @@ export async function downloadMedia(job) {
       args.push('--download-sections', `*${stamp(job.start)}-${stamp(job.end)}`);
       if (settings.trimMode === 'exact' || job.kind === 'audio') args.push('--force-keyframes-at-cuts');
     }
-    args.push(job.url);
+    if (fromInfo && infoPath) args.push('--load-info-json', infoPath);
+    else args.push(job.url);
     return args;
   };
 
   const all = orderedChains();
-  const preferred =
-    job.kind === 'video' && height && height > 480
+  const wanted = chainFor.get(videoIdFrom(job.url) || '') || null;
+  const preferred = wanted
+    ? [wanted, ...all.filter((chain) => chain.join(',') !== wanted.join(','))]
+    : job.kind === 'video' && height && height > 480
       ? [...all].sort((a, b) => (a.includes('default') ? -1 : 0) - (b.includes('default') ? -1 : 0))
       : all;
   const chains = preferred.slice(0, 4);
 
   let lastError = null;
+  const modes = infoPath ? [true, false] : [false];
   for (const chain of chains) {
-    if (job.status !== 'running') throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
-    try {
-      await runTool(buildArgs(chain), {
-        job,
-        timeoutMs: LIMITS.jobTimeoutMs,
-        maxBuffer: 8 * 1024 * 1024,
-        captureStdout: false,
-        onLine: (line) => {
-          const text = line.trim();
-          if (!text) return;
-          if (progressFrom(text, job)) return;
-          const percent = /\[download\]\s+(\d+(?:\.\d+)?)%/.exec(text);
-          if (percent) {
-            job.percent = Math.min(99.4, Math.max(job.percent || 0, Number(percent[1])));
-            job.speed = /at\s+([\d.]+\s*\w+\/s)/.exec(text)?.[1] || job.speed;
-            job.eta = /ETA\s+([\d:]+)/.exec(text)?.[1] || job.eta;
-            job.phase = 'downloading';
-            return;
-          }
+    for (const fromInfo of modes) {
+      if (job.status !== 'running') throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
+      if (fromInfo && job.percent > 0) {
+        // A previous attempt already started downloading; restart cleanly.
+        job.percent = 0;
+      }
+      try {
+        await runTool(buildArgs(chain, fromInfo), {
+          job,
+          timeoutMs: LIMITS.jobTimeoutMs,
+          maxBuffer: 8 * 1024 * 1024,
+          captureStdout: false,
+          onLine: (line) => {
+            const text = line.trim();
+            if (!text) return;
+            if (progressFrom(text, job)) return;
+            const percent = /\[download\]\s+(\d+(?:\.\d+)?)%/.exec(text);
+            if (percent) {
+              job.percent = Math.min(99.4, Math.max(job.percent || 0, Number(percent[1])));
+              job.speed = /at\s+([\d.]+\s*\w+\/s)/.exec(text)?.[1] || job.speed;
+              job.eta = /ETA\s+([\d:]+)/.exec(text)?.[1] || job.eta;
+              job.phase = 'downloading';
+              return;
+            }
           if (/^\[(Merger|ExtractAudio|VideoConvertor|VideoRemuxer|FixupM3u8|FixupM4a)\]/.test(text)) {
             job.percent = Math.max(job.percent || 0, 99);
             job.phase = text.startsWith('[Merger]')
@@ -841,8 +873,9 @@ export async function downloadMedia(job) {
         for (const name of fs.readdirSync(workDir)) {
           fs.rmSync(path.join(workDir, name), { recursive: true, force: true });
         }
-      } catch {
-        // The next attempt can still start.
+        } catch {
+          // The next attempt can still start.
+        }
       }
     }
   }
