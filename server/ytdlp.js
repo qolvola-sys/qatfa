@@ -314,6 +314,16 @@ function potEnabled() {
   return /^(1|true|yes|on)$/i.test(raw);
 }
 
+/**
+ * Tunnel first (WARP or a configured proxy), then a direct attempt. Cloudflare
+ * sometimes tarpits the tunnel for a single video, and the datacenter IP may
+ * still pass, so neither path is trusted on its own.
+ */
+function proxyPlan() {
+  const proxy = String(process.env.QATFA_PROXY || '').trim();
+  return proxy ? [proxy, ''] : [''];
+}
+
 /** YouTube's player JS must be executed to unlock the full format ladder. */
 function jsRuntimeArgs() {
   const value = String(process.env.QATFA_JS_RUNTIMES || 'node').trim();
@@ -321,7 +331,10 @@ function jsRuntimeArgs() {
   return ['--js-runtimes', value];
 }
 
-function youtubeArgs(chain, { pot = potEnabled() } = {}) {
+function youtubeArgs(
+  chain,
+  { pot = potEnabled(), proxy = String(process.env.QATFA_PROXY || '').trim() } = {},
+) {
   const parts = [`player_client=${chain.join(',')}`];
   // The PO-token plugin keeps yt-dlp waiting on the provider and, on this host,
   // ends up filtering every format away. tv_embedded/android_vr work without
@@ -330,9 +343,9 @@ function youtubeArgs(chain, { pot = potEnabled() } = {}) {
   const args = ['--extractor-args', `youtube:${parts.join(';')}`];
   const cookies = cookiesFile();
   if (cookies) args.push('--cookies', cookies);
-  const proxy = String(process.env.QATFA_PROXY || '').trim();
-  if (proxy) {
-    args.push('--proxy', proxy);
+  const tunnel = String(proxy || '').trim();
+  if (tunnel) {
+    args.push('--proxy', tunnel);
     // WARP's IPv6 path is unreliable from some hosts; IPv4 is also what the
     // SOCKS5 readiness probe uses.
     args.push('--force-ipv4');
@@ -407,6 +420,8 @@ async function withProbeSlot(task) {
 // The client that produced the best ladder for a video is the one most likely
 // to hand back the same formats when the download starts.
 const chainFor = new Map();
+// The network route (tunnel or direct) that answered for this video.
+const routeFor = new Map();
 // Reusing the extracted info JSON avoids a second player request per job, which
 // is what triggers YouTube's "confirm you're not a bot" wall.
 const infoFiles = new Map();
@@ -424,56 +439,61 @@ export async function readInfo(url, job = null, { force = false } = {}) {
   // instead of trusting the first one that answers.
   const base = clientChains();
   const chains = orderedChains();
+  const proxies = proxyPlan();
   const started = Date.now();
+  const maxAttempts = Math.min(6, 3 * proxies.length);
   let best = null;
   let lastError = null;
   let attempts = 0;
 
-  for (const chain of chains) {
-    if (attempts >= 4) break;
-    if (attempts > 0 && Date.now() - started > 60_000) break;
-    if (job?.status && !['running', 'queued'].includes(job.status)) {
-      throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
-    }
-    attempts += 1;
-
-    const args = [
-      '--ignore-config',
-      '-J',
-      '--no-warnings',
-      '--no-playlist',
-      '--no-colors',
-      '--socket-timeout',
-      '25',
-      '--retries',
-      '1',
-      '--extractor-retries',
-      '1',
-      ...youtubeArgs(chain),
-      ...impersonateArgs(),
-      ...ffmpegArgs(),
-      url,
-    ];
-    try {
-      const stdout = await withProbeSlot(() => runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 }));
-      const info = JSON.parse(String(stdout).trim());
-      if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
-      const { max } = ladderScore(info);
-      if (!best || max > best.max) {
-        best = { info, max, chain };
+  search: for (const proxy of proxies) {
+    for (const chain of chains) {
+      if (attempts >= maxAttempts) break search;
+      if (attempts > 0 && Date.now() - started > 60_000) break search;
+      if (job?.status && !['running', 'queued'].includes(job.status)) {
+        throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
       }
-      if (max >= 720) break;
-      if (best && max <= best.max && attempts > 1) break;
-    } catch (error) {
-      lastError = error;
-      if (job?.status === 'cancelled') throw error;
-      if (error instanceof ToolError && error.code === 'timeout') continue;
+      attempts += 1;
+
+      const args = [
+        '--ignore-config',
+        '-J',
+        '--no-warnings',
+        '--no-playlist',
+        '--no-colors',
+        '--socket-timeout',
+        '25',
+        '--retries',
+        '1',
+        '--extractor-retries',
+        '1',
+        ...youtubeArgs(chain, { proxy }),
+        ...impersonateArgs(),
+        ...ffmpegArgs(),
+        url,
+      ];
+      try {
+        const stdout = await withProbeSlot(() => runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 }));
+        const info = JSON.parse(String(stdout).trim());
+        if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
+        const { max } = ladderScore(info);
+        if (!best || max > best.max) {
+          best = { info, max, chain, proxy };
+        }
+        if (max >= 720) break search;
+        if (best && max <= best.max && attempts > 1) break;
+      } catch (error) {
+        lastError = error;
+        if (job?.status === 'cancelled') throw error;
+        if (error instanceof ToolError && error.code === 'timeout') continue;
+      }
     }
   }
 
   if (best) {
     if (id) infoCache.set(id, { at: Date.now(), info: best.info });
     if (id) chainFor.set(id, best.chain);
+    if (id) routeFor.set(id, best.proxy);
     if (id) {
       try {
         fs.mkdirSync(INFO_DIR, { recursive: true });
@@ -783,7 +803,7 @@ export async function downloadMedia(job) {
   const infoPath =
     cachedInfo && Date.now() - cachedInfo.at < INFO_TTL_MS && fs.existsSync(cachedInfo.file) ? cachedInfo.file : null;
 
-  const buildArgs = (chain, fromInfo = false) => {
+  const buildArgs = (chain, fromInfo = false, proxy = undefined) => {
     const args = [
       '--ignore-config',
       '--no-playlist',
@@ -806,7 +826,7 @@ export async function downloadMedia(job) {
       String(LIMITS.maxFileMb * 1024 * 1024),
       '--progress-template',
       'download:QATFA|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes_estimate)s',
-      ...youtubeArgs(chain),
+      ...youtubeArgs(chain, { proxy }),
       ...impersonateArgs(),
       ...ffmpegArgs(),
       '-o',
@@ -846,15 +866,22 @@ export async function downloadMedia(job) {
 
   let lastError = null;
   const modes = infoPath ? [true, false] : [false];
+  const route = videoKey ? routeFor.get(videoKey) : undefined;
+  const routes = [...proxyPlan()].sort((a, b) => (a === route ? -1 : 0) - (b === route ? -1 : 0));
+  const attempts = [];
   for (const chain of chains) {
     for (const fromInfo of modes) {
-      if (job.status !== 'running') throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
-      if (fromInfo && job.percent > 0) {
-        // A previous attempt already started downloading; restart cleanly.
-        job.percent = 0;
-      }
-      try {
-        await runTool(buildArgs(chain, fromInfo), {
+      for (const proxy of routes) attempts.push({ chain, fromInfo, proxy });
+    }
+  }
+  for (const { chain, fromInfo, proxy } of attempts.slice(0, 8)) {
+    if (job.status !== 'running') throw new ToolError('أُلغي التنزيل.', 499, 'cancelled');
+    if (fromInfo && job.percent > 0) {
+      // A previous attempt already started downloading; restart cleanly.
+      job.percent = 0;
+    }
+    try {
+      await runTool(buildArgs(chain, fromInfo, proxy), {
           job,
           timeoutMs: LIMITS.jobTimeoutMs,
           maxBuffer: 8 * 1024 * 1024,
@@ -895,9 +922,8 @@ export async function downloadMedia(job) {
         for (const name of fs.readdirSync(workDir)) {
           fs.rmSync(path.join(workDir, name), { recursive: true, force: true });
         }
-        } catch {
-          // The next attempt can still start.
-        }
+      } catch {
+        // The next attempt can still start.
       }
     }
   }
