@@ -19,9 +19,14 @@ ENV NODE_ENV=production \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ffmpeg python3 python3-pip ca-certificates tini gosu \
+      ffmpeg python3 python3-pip ca-certificates curl tini gosu \
  && pip3 install --no-cache-dir --break-system-packages \
       'yt-dlp[default]==2026.11.23' 'curl-cffi>=0.5.10' bgutil-ytdlp-pot-provider==2.0.2 \
+ && curl -fsSL -o /usr/local/bin/wgcf \
+      https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_amd64 \
+ && curl -fsSL https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_amd64.tar.gz \
+      | tar -xz -C /usr/local/bin \
+ && chmod +x /usr/local/bin/wgcf /usr/local/bin/wireproxy \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
  && install -d -o node -g node /data
 
