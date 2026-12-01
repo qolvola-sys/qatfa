@@ -116,8 +116,9 @@ QATFA_HOURLY_JOBS=30
 ### الكوكيز (الحل الأقوى للحجب)
 
 1. صدّر كوكيز `youtube.com` من متصفحك بإضافة مثل *Get cookies.txt LOCALLY* بصيغة Netscape.
-2. حوّلها إلى قيمة واحدة:
+2. تحقّق من الملف ثم حوّله إلى قيمة واحدة:
    ```bash
+   node scripts/check-cookies.mjs cookies.txt
    node scripts/cookies-to-base64.mjs cookies.txt
    ```
 3. أضِف الناتج إلى Railway باسم `QATFA_COOKIES` ثم أعد النشر.
