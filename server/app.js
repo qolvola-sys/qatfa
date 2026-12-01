@@ -419,6 +419,78 @@ export function createApp() {
   );
 
   app.get(
+    '/api/diag/matrix',
+    asyncRoute(async (req, res) => {
+      if (process.env.QATFA_DIAG !== '1' || String(req.query.key || '') !== String(process.env.QATFA_DIAG_KEY || '')) {
+        res.status(404).json({ error: 'not found' });
+        return;
+      }
+      const url = canonicalUrl(String(req.query.url || ''));
+      if (!url) {
+        res.status(400).json({ error: 'bad url' });
+        return;
+      }
+      const only = String(req.query.only || '').trim();
+      const warp = 'socks5://127.0.0.1:25344';
+      const all = [
+        { name: 'direct-tv-nopot', proxy: null, client: 'tv_embedded', pot: false },
+        { name: 'warp-tv-nopot', proxy: warp, client: 'tv_embedded', pot: false },
+        { name: 'warp-tv-pot', proxy: warp, client: 'tv_embedded', pot: true },
+        { name: 'warp-androidvr', proxy: warp, client: 'android_vr', pot: false },
+        { name: 'warp-default-nopot', proxy: warp, client: 'default', pot: false },
+        { name: 'warp-web-imp', proxy: warp, client: 'web', pot: true, impersonate: true },
+      ];
+      const picked = only ? all.filter((variant) => only.split(',').includes(variant.name)) : all;
+      const run = promisify(execFile);
+      const results = [];
+      for (const variant of picked) {
+        const started = Date.now();
+        const args = [
+          '--ignore-config',
+          '-J',
+          '--no-warnings',
+          '--no-playlist',
+          '--no-colors',
+          '-v',
+          '--socket-timeout',
+          '20',
+          '--retries',
+          '1',
+          '--extractor-retries',
+          '1',
+        ];
+        if (variant.proxy) args.push('--proxy', variant.proxy, '--force-ipv4');
+        if (variant.impersonate) args.push('--impersonate', 'chrome');
+        const parts = [`player_client=${variant.client}`];
+        parts.push(variant.pot ? 'formats=missing_pot,duplicate' : 'fetch_pot=never');
+        args.push('--extractor-args', `youtube:${parts.join(';')}`);
+        args.push(url);
+        try {
+          const { stdout, stderr } = await run('yt-dlp', args, {
+            encoding: 'utf8',
+            timeout: 40_000,
+            maxBuffer: 64 * 1024 * 1024,
+          });
+          const info = JSON.parse(stdout);
+          const heights = [...new Set((info.formats || []).filter((f) => f.height).map((f) => f.height))].sort((a, b) => b - a);
+          results.push({ name: variant.name, ok: true, ms: Date.now() - started, heights, formats: (info.formats || []).length, tail: String(stderr || '').trim().split('\n').slice(-12).join('\n') });
+        } catch (error) {
+          results.push({
+            name: variant.name,
+            ok: false,
+            ms: Date.now() - started,
+            code: error.code,
+            killed: error.killed,
+            signal: error.signal,
+            tail: String(error.stderr || error.message || '').trim().split('\n').slice(-14).join('\n'),
+          });
+        }
+      }
+      res.json({ url, results });
+    }),
+  );
+
+  app.get(
     '/api/suggest',
     limiter({ name: 'suggest', max: 120, windowMs: 60_000 }),
     asyncRoute(async (req, res) => {
