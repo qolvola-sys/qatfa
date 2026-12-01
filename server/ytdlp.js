@@ -279,6 +279,7 @@ export function cleanToolError(error) {
 const DEFAULT_CHAINS = [
   ['web'],
   ['default'],
+  ['web_embedded'],
   ['android_vr'],
   ['ios'],
   ['android'],
