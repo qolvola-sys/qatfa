@@ -315,7 +315,12 @@ function youtubeArgs(chain, { pot = true } = {}) {
   const cookies = cookiesFile();
   if (cookies) args.push('--cookies', cookies);
   const proxy = String(process.env.QATFA_PROXY || '').trim();
-  if (proxy) args.push('--proxy', proxy);
+  if (proxy) {
+    args.push('--proxy', proxy);
+    // WARP's IPv6 path is unreliable from some hosts; IPv4 is also what the
+    // SOCKS5 readiness probe uses.
+    args.push('--force-ipv4');
+  }
   if (/^(1|true|yes|on)$/i.test(String(process.env.QATFA_IPV6 || '').trim())) args.push('--force-ipv6');
   return args;
 }
