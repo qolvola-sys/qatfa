@@ -56,6 +56,10 @@ start_warp() {
   fi
 
   warp_dir="$QATFA_DATA/warp"
+  if [ "${QATFA_WARP_RESET:-0}" = "1" ]; then
+    echo '[qatfa] resetting the WARP device'
+    rm -rf "$warp_dir"
+  fi
   mkdir -p "$warp_dir"
   chown -R node:node "$warp_dir" 2>/dev/null || true
 
@@ -90,6 +94,10 @@ start_warp() {
   sleep 6
   for _ in $(seq 1 8); do
     if curl -fsS --max-time 8 --socks5 127.0.0.1:25344 https://api.ipify.org >/tmp/warp.ip 2>/dev/null; then
+      if [ "${QATFA_WARP:-1}" = "test" ]; then
+        echo "[qatfa] WARP ready for diagnostics ($(cat /tmp/warp.ip)); app stays direct"
+        return 0
+      fi
       export QATFA_PROXY='socks5://127.0.0.1:25344'
       echo "[qatfa] WARP ready ($(cat /tmp/warp.ip))"
       return 0
