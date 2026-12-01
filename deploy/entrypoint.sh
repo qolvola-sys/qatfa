@@ -85,8 +85,11 @@ start_warp() {
   gosu node /usr/local/bin/wireproxy -c "$warp_dir/wireproxy.conf" >>/tmp/warp.log 2>&1 &
   warp_pid=$!
 
-  for _ in $(seq 1 20); do
-    if curl -fsS --max-time 3 --socks5 127.0.0.1:25344 https://api.ipify.org >/tmp/warp.ip 2>/dev/null; then
+  # The handshake needs a moment; probing too early fails fast and used to
+  # exhaust the retry budget before the tunnel was actually usable.
+  sleep 6
+  for _ in $(seq 1 8); do
+    if curl -fsS --max-time 8 --socks5 127.0.0.1:25344 https://api.ipify.org >/tmp/warp.ip 2>/dev/null; then
       export QATFA_PROXY='socks5://127.0.0.1:25344'
       echo "[qatfa] WARP ready ($(cat /tmp/warp.ip))"
       return 0
@@ -94,7 +97,7 @@ start_warp() {
     if ! kill -0 "$warp_pid" 2>/dev/null; then
       break
     fi
-    sleep 0.5
+    sleep 2
   done
 
   echo '[qatfa] WARP unavailable; continuing without it' >&2
