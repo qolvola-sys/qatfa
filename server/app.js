@@ -277,7 +277,58 @@ export function createApp() {
           ips.push('err');
         }
       }
-      res.json({ ips, height, results });
+
+      const hls = [];
+      const hlsFormat = (info.formats || []).find(
+        (format) => Math.round(Number(format.height)) === height && String(format.format_id).includes('hls'),
+      );
+      if (hlsFormat) {
+        try {
+          const manifestResponse = await fetch(hlsFormat.url, { signal: AbortSignal.timeout(20_000) });
+          const manifest = await manifestResponse.text();
+          hls.push({ stage: 'manifest', id: hlsFormat.format_id, status: manifestResponse.status, bytes: manifest.length });
+          const segments = manifest
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line && !line.startsWith('#'))
+            .slice(0, 2);
+          for (const segment of segments) {
+            try {
+              const response = await fetch(segment, { headers: { range: 'bytes=0-1023' }, signal: AbortSignal.timeout(15_000) });
+              const body = Buffer.from(await response.arrayBuffer());
+              hls.push({ stage: 'segment', status: response.status, bytes: body.length, host: new URL(segment).host });
+            } catch (error) {
+              hls.push({ stage: 'segment', error: String(error.message).slice(0, 120) });
+            }
+          }
+        } catch (error) {
+          hls.push({ stage: 'manifest', error: String(error.message).slice(0, 120) });
+        }
+      }
+
+      const audio = [];
+      const audioFormats = (info.formats || [])
+        .filter((format) => format.vcodec === 'none' && format.acodec && format.acodec !== 'none')
+        .sort((a, b) => (Number(b.abr) || Number(b.tbr) || 0) - (Number(a.abr) || Number(a.tbr) || 0))
+        .slice(0, 4);
+      for (const format of audioFormats) {
+        try {
+          const response = await fetch(format.url, { headers: { range: 'bytes=0-1023' }, signal: AbortSignal.timeout(15_000) });
+          const body = Buffer.from(await response.arrayBuffer());
+          audio.push({
+            id: format.format_id,
+            codec: format.acodec,
+            protocol: format.protocol,
+            status: response.status,
+            bytes: body.length,
+            host: new URL(format.url).host,
+          });
+        } catch (error) {
+          audio.push({ id: format.format_id, codec: format.acodec, error: String(error.message).slice(0, 120) });
+        }
+      }
+
+      res.json({ ips, height, results, hls, audio });
     }),
   );
 
