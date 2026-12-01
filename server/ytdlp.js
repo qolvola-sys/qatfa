@@ -325,7 +325,7 @@ function youtubeArgs(chain, { pot = potEnabled() } = {}) {
   // The PO-token plugin keeps yt-dlp waiting on the provider and, on this host,
   // ends up filtering every format away. tv_embedded/android_vr work without
   // tokens, so only fetch them when explicitly enabled.
-  parts.push(pot ? 'formats=missing_pot,duplicate' : 'fetch_pot=never');
+  parts.push(pot ? 'formats=missing_pot,duplicate;fetch_pot=always' : 'fetch_pot=never');
   const args = ['--extractor-args', `youtube:${parts.join(';')}`];
   const cookies = cookiesFile();
   if (cookies) args.push('--cookies', cookies);
@@ -382,7 +382,27 @@ function ffmpegArgs() {
  * ------------------------------------------------------------------ */
 
 const infoCache = new Map();
-const INFO_TTL_MS = 10 * 60 * 1000;
+const INFO_TTL_MS = 45 * 60 * 1000;
+
+// YouTube answers a burst of metadata probes with a login wall, so probes are
+// throttled to a small number of concurrent yt-dlp processes.
+const PROBE_CONCURRENCY = 2;
+let probeActive = 0;
+const probeQueue = [];
+
+async function withProbeSlot(task) {
+  if (probeActive >= PROBE_CONCURRENCY) {
+    await new Promise((resolve) => probeQueue.push(resolve));
+  }
+  probeActive += 1;
+  try {
+    return await task();
+  } finally {
+    probeActive -= 1;
+    const next = probeQueue.shift();
+    if (next) next();
+  }
+}
 // The client that produced the best ladder for a video is the one most likely
 // to hand back the same formats when the download starts.
 const chainFor = new Map();
@@ -434,7 +454,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
       url,
     ];
     try {
-      const stdout = await runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 });
+      const stdout = await withProbeSlot(() => runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 }));
       const info = JSON.parse(String(stdout).trim());
       if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
       const { max } = ladderScore(info);

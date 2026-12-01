@@ -436,6 +436,7 @@ export function createApp() {
         { name: 'direct-tv-nopot', proxy: null, client: 'tv_embedded', pot: false },
         { name: 'direct-androidvr', proxy: null, client: 'android_vr', pot: false },
         { name: 'direct-default-nopot', proxy: null, client: 'default', pot: false },
+        { name: 'direct-web-pot', proxy: null, client: 'web', pot: true },
         { name: 'warp-tv-nopot', proxy: warp, client: 'tv_embedded', pot: false },
         { name: 'warp-tv-pot', proxy: warp, client: 'tv_embedded', pot: true },
         { name: 'warp-androidvr', proxy: warp, client: 'android_vr', pot: false },
@@ -466,7 +467,7 @@ export function createApp() {
         if (variant.proxy) args.push('--proxy', variant.proxy, '--force-ipv4');
         if (variant.impersonate) args.push('--impersonate', 'chrome');
         const parts = [`player_client=${variant.client}`];
-        parts.push(variant.pot ? 'formats=missing_pot,duplicate' : 'fetch_pot=never');
+        parts.push(variant.pot ? 'formats=missing_pot,duplicate;fetch_pot=always' : 'fetch_pot=never');
         args.push('--extractor-args', `youtube:${parts.join(';')}`);
         args.push(url);
         try {
