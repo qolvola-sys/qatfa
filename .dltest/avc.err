@@ -1,43 +1,0 @@
-Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'https://rr1---sn-x5guiapo3uxax-cbfsd.googlevideo.com/videoplayback?expire=1796069320&ei=aIMNa-jAD4Wi-NgPzeW92Ac&ip=169.224.19.107&id=o-AI1DK1XT9-yPbovsn39FYe2NRC336-oCrL1bo4r2MW2D&itag=299&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=812&met=1796047720%2C&mh=aP&mm=18%2C29&mn=sn-x5guiapo3uxax-cbfsd%2Csn-4wg7ln7k&ms=aub%2Crdu&mv=m&mvi=1&pl=24&rms=aub%2Caub&pcm2=no&initcwndbps=1322500&bui=AZFAFb_fJbRsBiOt79bu7vHWojs0-MBT6eYIczWAY-3im2qXpGttd67rUyQ6bf5gqoOKYw0FHG_DTFfc&spc=nfZ8ZhxA-HPXkfkNqc455u491QG5DxgfKXM5zn-l1K9JrKY2vtT-0Vfx26Pk&vprv=1&svpuc=1&mime=video%2Fmp4&rqh=1&gir=yes&clen=257619653&dur=634.566&lmt=1719195290537273&mt=1796047058&fvip=3&epbp=1&keepalive=yes&fexp=51565116%2C52338435&c=VISIONOS&txp=4532434&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cbui%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Crqh%2Cgir%2Cclen%2Cdur%2Clmt&sig=AE0s2JYwRgIhAOfYsLDaZprb5WDJnjHAI_lIHOURRJRuOGZRdljA9-L9AiEAwUxv5_ARW2684wwplbCTvkn2PvamEBZVslPdA7VmFgg%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRQIhAPt4fuC12L7Rjd5Dz8lXVclTmgujp8Z7xj_ViwhvvGDlAiA5yE7eFf1OSlaCzGoQnjHGN-CtztTCIR0Pf_vyj2Q59Q%3D%3D':
-  Metadata:
-    major_brand     : dash
-    minor_version   : 0
-    compatible_brands: iso6avc1mp41
-    creation_time   : 2024-06-23T23:39:54.000000Z
-  Duration: 00:10:34.57, start: 0.000000, bitrate: 3247 kb/s
-  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 294 kb/s, 60 fps, 60 tbr, 15360 tbn (default)
-    Metadata:
-      creation_time   : 2024-06-23T23:39:54.000000Z
-      handler_name    : ISO Media file produced by Google Inc.
-Input #1, mov,mp4,m4a,3gp,3g2,mj2, from 'https://rr1---sn-x5guiapo3uxax-cbfsd.googlevideo.com/videoplayback?expire=1796069320&ei=aIMNa-jAD4Wi-NgPzeW92Ac&ip=169.224.19.107&id=o-AI1DK1XT9-yPbovsn39FYe2NRC336-oCrL1bo4r2MW2D&itag=140&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=812&met=1796047720%2C&mh=aP&mm=18%2C29&mn=sn-x5guiapo3uxax-cbfsd%2Csn-4wg7ln7k&ms=aub%2Crdu&mv=m&mvi=1&pl=24&rms=aub%2Caub&pcm2=no&initcwndbps=1322500&bui=AZFAFb_fJbRsBiOt79bu7vHWojs0-MBT6eYIczWAY-3im2qXpGttd67rUyQ6bf5gqoOKYw0FHG_DTFfc&spc=nfZ8ZhxA-HPXkfkNqc455u491QG5DxgfKXM5zn-l1K9JrKY2vtT-0Vfx26Pk&vprv=1&svpuc=1&mime=audio%2Fmp4&rqh=1&gir=yes&clen=10271496&dur=634.624&lmt=1719185020722767&mt=1796047058&fvip=3&epbp=1&keepalive=yes&fexp=51565116%2C52338435&c=VISIONOS&txp=4532434&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cbui%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Crqh%2Cgir%2Cclen%2Cdur%2Clmt&sig=AE0s2JYwRgIhALqaavA9b7asq8xgtS6Rm6TAmEPdaqtHl-vHAJaadzaiAiEA67w4Lw937tWQmsNh3-Mt9vSQAgQDvVPCETl5vqIHo84%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRQIhAPt4fuC12L7Rjd5Dz8lXVclTmgujp8Z7xj_ViwhvvGDlAiA5yE7eFf1OSlaCzGoQnjHGN-CtztTCIR0Pf_vyj2Q59Q%3D%3D':
-  Metadata:
-    major_brand     : dash
-    minor_version   : 0
-    compatible_brands: iso6mp41
-    creation_time   : 2024-06-23T23:22:09.000000Z
-    encoder         : Google
-  Duration: 00:10:34.62, start: 0.000000, bitrate: 129 kb/s
-  Stream #1:0[0x1](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 128 kb/s (default)
-    Metadata:
-      creation_time   : 2024-06-23T23:22:09.000000Z
-      handler_name    : ISO Media file produced by Google Inc.
-Stream mapping:
-  Stream #0:0 -> #0:0 (copy)
-  Stream #1:0 -> #0:1 (copy)
-Output #0, mp4, to 'file:.dltest\avc1080.mp4.part':
-  Metadata:
-    major_brand     : dash
-    minor_version   : 0
-    compatible_brands: iso6avc1mp41
-    encoder         : Lavf63.1.102
-  Stream #0:0(und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], q=2-31, 294 kb/s, 60 fps, 60 tbr, 15360 tbn (default)
-    Metadata:
-      creation_time   : 2024-06-23T23:39:54.000000Z
-      handler_name    : ISO Media file produced by Google Inc.
-  Stream #0:1(und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 128 kb/s (default)
-    Metadata:
-      creation_time   : 2024-06-23T23:22:09.000000Z
-      handler_name    : ISO Media file produced by Google Inc.
-Press [q] to stop, [?] for help
-frame=   30 fps=0.0 q=-1.0 size=     512KiB time=00:00:00.00 bitrate=537780.5kbits/s speed=0.0152x elapsed=0:00:00.51    frame=   59 fps= 57 q=-1.0 size=     768KiB time=00:00:00.00 bitrate=806646.2kbits/s speed=0.00757x elapsed=0:00:01.03    frame=   88 fps= 57 q=-1.0 size=    1280KiB time=00:00:00.00 bitrate=1344377.4kbits/s speed=0.00505x elapsed=0:00:01.54    frame=  119 fps= 58 q=-1.0 size=    1536KiB time=00:00:00.44 bitrate=28026.4kbits/s speed=0.218x elapsed=0:00:02.05    frame=  150 fps= 58 q=-1.0 size=    2048KiB time=00:00:00.95 bitrate=17480.0kbits/s speed=0.373x elapsed=0:00:02.57    frame=  178 fps= 58 q=-1.0 size=    2560KiB time=00:00:01.42 bitrate=14725.2kbits/s speed=0.461x elapsed=0:00:03.09    frame=  208 fps= 57 q=-1.0 size=    2816KiB time=00:00:01.93 bitrate=11921.6kbits/s speed=0.535x elapsed=0:00:03.61    frame=  241 fps= 58 q=-1.0 size=    3328KiB time=00:00:02.46 bitrate=11041.7kbits/s speed=0.599x elapsed=0:00:04.12    frame=  271 fps= 58 q=-1.0 size=    3584KiB time=00:00:02.97 bitrate=9852.7kbits/s speed=0.643x elapsed=0:00:04.63    frame=  292 fps= 57 q=-1.0 size=    3840KiB time=00:00:03.32 bitrate=9451.7kbits/s speed=0.646x elapsed=0:00:05.15    frame=  314 fps= 55 q=-1.0 size=    4608KiB time=00:00:03.69 bitrate=10203.1kbits/s speed=0.652x elapsed=0:00:05.67    frame=  347 fps= 56 q=-1.0 size=    4864KiB time=00:00:04.23 bitrate=9411.4kbits/s speed=0.684x elapsed=0:00:06.19    frame=  372 fps= 56 q=-1.0 size=    5376KiB time=00:00:04.65 bitrate=9467.4kbits/s speed=0.694x elapsed=0:00:06.69    frame=  407 fps= 56 q=-1.0 size=    5888KiB time=00:00:05.25 bitrate=9178.0kbits/s speed=0.727x elapsed=0:00:07.22    frame=  443 fps= 57 q=-1.0 size=    6144KiB time=00:00:05.83 bitrate=8624.4kbits/s speed=0.754x elapsed=0:00:07.74    frame=  474 fps= 57 q=-1.0 size=    6400KiB time=00:00:06.37 bitrate=8230.6kbits/s speed=0.772x elapsed=0:00:08.24    frame=  513 fps= 59 q=-1.0 size=    7168KiB time=00:00:07.02 bitrate=8364.5kbits/s speed=0.801x elapsed=0:00:08.76    frame=  557 fps= 60 q=-1.0 size=    7424KiB time=00:00:07.74 bitrate=7857.6kbits/s speed=0.834x elapsed=0:00:09.27    frame=  598 fps= 61 q=-1.0 size=    7936KiB time=00:00:08.43 bitrate=7705.9kbits/s speed=0.861x elapsed=0:00:09.79    frame=  640 fps= 62 q=-1.0 size=    8192KiB time=00:00:09.13 bitrate=7347.8kbits/s speed=0.886x elapsed=0:00:10.30    frame=  685 fps= 63 q=-1.0 size=    8704KiB time=00:00:09.87 bitrate=7219.7kbits/s speed=0.912x elapsed=0:00:10.82    [out#0/mp4 @ 0000020c229eab40] video:8806KiB audio:157KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.193737%
-frame=  699 fps= 64 q=-1.0 Lsize=    8980KiB time=00:00:10.01 bitrate=7344.7kbits/s speed=0.913x elapsed=0:00:10.96    

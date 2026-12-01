@@ -13,6 +13,19 @@ font.css
 .railway-list.json
 .server.log
 .server.err
+.tmp-test/
+.dltest/
+.warptest/
+.info.json
+.info.err
+.diag*.mjs
+.hlscheck.mjs
+.m3u8check.mjs
+.warpprobe.mjs
+.fmtcheck.mjs
+.ipcheck.mjs
+.inspect.mjs
+.test-client.mjs
 
 .t.*
 .a.*

@@ -93,9 +93,10 @@ QATFA_HOURLY_JOBS=30
 | `QATFA_HOST` | `0.0.0.0` في الإنتاج | واجهة الاستماع |
 | `QATFA_DATA` | `/data` في الإنتاج | مجلد البيانات والملفات |
 | `QATFA_CLIENTS` | `tv_embedded;android_vr;default,mweb;android` | ترتيب `player_client` مفصولاً بـ `;` |
+| `QATFA_WARP` | `1` | تفعيل Cloudflare WARP تلقائياً لتمرير yt-dlp عبر عنوان IP نظيف |
 | `QATFA_IMPERSONATE` | — | محاكاة متصفح (`chrome`) لتحسين القبول على عناوين IP المعلّمة |
 | `QATFA_COOKIES` | — | مسار ملف كوكيز يوتيوب، أو محتواه بترميز base64 (اختياري) |
-| `QATFA_PROXY` | — | بروكسي لـ yt-dlp (اختياري) |
+| `QATFA_PROXY` | — | بروكسي خارجي لـ yt-dlp؛ عند ضبطه يُلغى WARP التلقائي |
 | `QATFA_IPV6` | — | `1` لتفعيل `--force-ipv6` |
 | `QATFA_FRAGMENTS` | `8` | أجزاء التنزيل المتوازية (1–16) |
 | `QATFA_MAX_CONCURRENT` | `4` | أقصى مهام متزامنة على الخادم |
@@ -107,6 +108,8 @@ QATFA_HOURLY_JOBS=30
 | `QATFA_TOTAL_BYTES` | `6291456000` | الحصة الكلية للقرص |
 | `QATFA_DAILY_JOBS` | `120` | مهام لكل متصفح يومياً |
 | `QATFA_HOURLY_JOBS` | `40` | مهام لكل IP في الساعة |
+
+> ملاحظة: يوتيوب يقيّد أحياناً عناوين مراكز البيانات ويعرض جودة 360p فقط. يشغّل المشروع Cloudflare WARP تلقائياً عبر `wireproxy` ويمرّر yt-dlp من خلاله، ثم يعود للاتصال المباشر إذا تعذّر WARP. عطّله بـ `QATFA_WARP=0`، أو استخدم بروكسي خاصاً عبر `QATFA_PROXY`.
 
 ## واجهات API
 
