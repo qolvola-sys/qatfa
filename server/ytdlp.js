@@ -308,9 +308,23 @@ function markChain(index) {
   chainState.until = Date.now() + 10 * 60 * 1000;
 }
 
-function youtubeArgs(chain, { pot = true } = {}) {
+function potEnabled() {
+  return /^(1|true|yes|on)$/i.test(String(process.env.QATFA_POT || '').trim());
+}
+
+/** YouTube's player JS must be executed to unlock the full format ladder. */
+function jsRuntimeArgs() {
+  const value = String(process.env.QATFA_JS_RUNTIMES || 'node').trim();
+  if (!value || /^(0|false|off|none)$/i.test(value)) return [];
+  return ['--js-runtimes', value];
+}
+
+function youtubeArgs(chain, { pot = potEnabled() } = {}) {
   const parts = [`player_client=${chain.join(',')}`];
-  if (pot) parts.push('formats=missing_pot,duplicate');
+  // The PO-token plugin keeps yt-dlp waiting on the provider and, on this host,
+  // ends up filtering every format away. tv_embedded/android_vr work without
+  // tokens, so only fetch them when explicitly enabled.
+  parts.push(pot ? 'formats=missing_pot,duplicate' : 'fetch_pot=never');
   const args = ['--extractor-args', `youtube:${parts.join(';')}`];
   const cookies = cookiesFile();
   if (cookies) args.push('--cookies', cookies);
@@ -322,6 +336,7 @@ function youtubeArgs(chain, { pot = true } = {}) {
     args.push('--force-ipv4');
   }
   if (/^(1|true|yes|on)$/i.test(String(process.env.QATFA_IPV6 || '').trim())) args.push('--force-ipv6');
+  args.push(...jsRuntimeArgs());
   return args;
 }
 

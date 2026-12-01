@@ -19,28 +19,30 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' INT TERM
 
-# YouTube PO-token provider. Keeps datacenter IPs working.
-gosu node node /opt/bgutil/build/main.js --host 127.0.0.1 >/tmp/pot.log 2>&1 &
-provider_pid=$!
-
+# YouTube PO-token provider. Optional: only started when the sidecar is present.
 ready=false
-for _ in $(seq 1 60); do
-  if node -e "fetch('http://127.0.0.1:4416/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
-    ready=true
-    break
-  fi
-  if ! kill -0 "$provider_pid" 2>/dev/null; then
-    echo '[qatfa] PO token provider stopped unexpectedly' >&2
-    tail -n 10 /tmp/pot.log >&2 2>/dev/null || true
-    break
-  fi
-  sleep 0.2
-done
+if [ -f /opt/bgutil/build/main.js ]; then
+  gosu node node /opt/bgutil/build/main.js --host 127.0.0.1 >/tmp/pot.log 2>&1 &
+  provider_pid=$!
+
+  for _ in $(seq 1 60); do
+    if node -e "fetch('http://127.0.0.1:4416/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+      ready=true
+      break
+    fi
+    if ! kill -0 "$provider_pid" 2>/dev/null; then
+      echo '[qatfa] PO token provider stopped unexpectedly' >&2
+      tail -n 10 /tmp/pot.log >&2 2>/dev/null || true
+      break
+    fi
+    sleep 0.2
+  done
+fi
 
 if [ "$ready" = true ]; then
   echo '[qatfa] PO token provider is ready'
 else
-  echo '[qatfa] starting without a PO token provider' >&2
+  echo '[qatfa] starting without a PO token provider'
 fi
 
 # Cloudflare WARP gives yt-dlp a residential-ish egress IP instead of the

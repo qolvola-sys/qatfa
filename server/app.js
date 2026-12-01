@@ -452,6 +452,8 @@ export function createApp() {
           '--no-playlist',
           '--no-colors',
           '-v',
+          '--js-runtimes',
+          'node',
           '--socket-timeout',
           '20',
           '--retries',
