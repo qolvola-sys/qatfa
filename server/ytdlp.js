@@ -133,6 +133,11 @@ function terminateTree(child) {
  * Run yt-dlp/ffmpeg and collect stdout with line callbacks, a hard timeout and
  * a cancellable child handle attached to the job.
  */
+export function ytdlpBin() {
+  // QATFA_YTDLP lets us A/B a second yt-dlp build without rebuilding the image.
+  return String(process.env.QATFA_YTDLP || '').trim() || 'yt-dlp';
+}
+
 export function runTool(args, options = {}) {
   const {
     job = null,
@@ -140,7 +145,7 @@ export function runTool(args, options = {}) {
     maxBuffer = 24 * 1024 * 1024,
     captureStdout = true,
     onLine = null,
-    bin = 'yt-dlp',
+    bin = ytdlpBin(),
   } = options;
 
   return new Promise((resolve, reject) => {
@@ -427,11 +432,67 @@ const routeFor = new Map();
 const infoFiles = new Map();
 const INFO_DIR = path.join(DATA_DIR, 'cache', 'info');
 
+// YouTube counts every yt-dlp spawn as a request. Starting them back to back is
+// what flips a healthy IP into "confirm you're not a bot", so starts are spaced.
+const MIN_SPAWN_GAP_MS = 2500;
+let lastSpawnAt = 0;
+let spawnChain = Promise.resolve();
+
+async function paceSpawn() {
+  const run = spawnChain.then(async () => {
+    const wait = lastSpawnAt + MIN_SPAWN_GAP_MS - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    lastSpawnAt = Date.now();
+  });
+  spawnChain = run.catch(() => {});
+  await run;
+}
+
+function metaPath(id) {
+  return path.join(INFO_DIR, `${id}.meta.json`);
+}
+
+/** Info JSON kept on the volume, so a restart does not repay the probe cost. */
+function cachedInfoFile(id) {
+  if (!id) return null;
+  const known = infoFiles.get(id);
+  const file = known?.file || path.join(INFO_DIR, `${id}.json`);
+  try {
+    const stat = fs.statSync(file);
+    if (Date.now() - stat.mtimeMs > INFO_TTL_MS) return null;
+    infoFiles.set(id, { at: stat.mtimeMs, file });
+    return file;
+  } catch {
+    return null;
+  }
+}
+
+function cachedInfo(id) {
+  const hit = infoCache.get(id);
+  if (hit && Date.now() - hit.at < INFO_TTL_MS) return hit.info;
+  const file = cachedInfoFile(id);
+  if (!file) return null;
+  try {
+    const info = JSON.parse(fs.readFileSync(file, 'utf8'));
+    infoCache.set(id, { at: Date.now(), info });
+    try {
+      const meta = JSON.parse(fs.readFileSync(metaPath(id), 'utf8'));
+      if (Array.isArray(meta.chain)) chainFor.set(id, meta.chain);
+      if (typeof meta.proxy === 'string') routeFor.set(id, meta.proxy);
+    } catch {
+      // Older cache entries have no route hint.
+    }
+    return info;
+  } catch {
+    return null;
+  }
+}
+
 export async function readInfo(url, job = null, { force = false } = {}) {
   const id = videoIdFrom(url);
   if (!force && id) {
-    const hit = infoCache.get(id);
-    if (hit && Date.now() - hit.at < INFO_TTL_MS) return hit.info;
+    const hit = cachedInfo(id);
+    if (hit) return hit;
   }
 
   // YouTube serves a different (sometimes 360p-only) format ladder per client
@@ -441,7 +502,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
   const chains = orderedChains();
   const proxies = proxyPlan();
   const started = Date.now();
-  const maxAttempts = Math.min(6, 3 * proxies.length);
+  const maxAttempts = Math.min(4, 2 * proxies.length);
   let best = null;
   let lastError = null;
   let attempts = 0;
@@ -473,6 +534,7 @@ export async function readInfo(url, job = null, { force = false } = {}) {
         url,
       ];
       try {
+        await paceSpawn();
         const stdout = await withProbeSlot(() => runTool(args, { job, timeoutMs: 45_000, maxBuffer: 48 * 1024 * 1024 }));
         const info = JSON.parse(String(stdout).trim());
         if (!info || typeof info !== 'object' || Array.isArray(info)) throw new Error('bad metadata');
@@ -494,11 +556,14 @@ export async function readInfo(url, job = null, { force = false } = {}) {
     if (id) infoCache.set(id, { at: Date.now(), info: best.info });
     if (id) chainFor.set(id, best.chain);
     if (id) routeFor.set(id, best.proxy);
-    if (id) {
+    // Only a full ladder is worth keeping on disk for 45 minutes; a 360p-only
+    // answer must not stick, since the next attempt may get the full one.
+    if (id && best.max >= 720) {
       try {
         fs.mkdirSync(INFO_DIR, { recursive: true });
         const file = path.join(INFO_DIR, `${id}.json`);
         fs.writeFileSync(file, JSON.stringify(best.info));
+        fs.writeFileSync(metaPath(id), JSON.stringify({ chain: best.chain, proxy: best.proxy, at: Date.now() }));
         infoFiles.set(id, { at: Date.now(), file });
       } catch {
         // Re-extracting is still possible when the cache cannot be written.
@@ -799,9 +864,7 @@ export async function downloadMedia(job) {
   const output = path.join(workDir, 'clip.%(ext)s');
 
   const videoKey = videoIdFrom(job.url) || '';
-  const cachedInfo = videoKey ? infoFiles.get(videoKey) : null;
-  const infoPath =
-    cachedInfo && Date.now() - cachedInfo.at < INFO_TTL_MS && fs.existsSync(cachedInfo.file) ? cachedInfo.file : null;
+  const infoPath = videoKey ? cachedInfoFile(videoKey) : null;
 
   const buildArgs = (chain, fromInfo = false, proxy = undefined) => {
     const args = [
@@ -881,6 +944,7 @@ export async function downloadMedia(job) {
       job.percent = 0;
     }
     try {
+      await paceSpawn();
       await runTool(buildArgs(chain, fromInfo, proxy), {
           job,
           timeoutMs: LIMITS.jobTimeoutMs,
